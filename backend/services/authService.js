@@ -50,7 +50,7 @@ export const updateUserProfile = async (userId, updates) => {
       name: updates.name,
       department: updates.department,
     },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   if (!user) {

@@ -136,7 +136,7 @@ export const updateStudent = async (userId, id, updateData) => {
   const updated = await Student.findOneAndUpdate(
     { _id: id, createdBy: userId },
     updateData,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   if (!updated) {

@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import mongoose from 'mongoose';
 import { env } from './env.js';
 
@@ -9,6 +10,26 @@ if (!cached) {
   cached = { conn: null, promise: null };
   globalThis._mongooseCache = cached;
 }
+
+const connectWithDnsFallback = async (uri, options) => {
+  try {
+    return await mongoose.connect(uri, options);
+  } catch (error) {
+    const isSrvDnsError =
+      uri.startsWith('mongodb+srv://') &&
+      (error.code === 'ECONNREFUSED' ||
+        error.message?.includes('querySrv ECONNREFUSED') ||
+        error.message?.includes('querySrv ESERVFAIL'));
+
+    if (!isSrvDnsError) {
+      throw error;
+    }
+
+    // Some Windows/ISP DNS resolvers refuse _mongodb._tcp SRV lookups in Node's c-ares.
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
+    return mongoose.connect(uri, options);
+  }
+};
 
 export const connectDB = async () => {
   if (cached.conn && mongoose.connection.readyState === 1) {
@@ -22,11 +43,10 @@ export const connectDB = async () => {
   }
 
   if (!cached.promise) {
-    cached.promise = mongoose
-      .connect(env.MONGODB_URI, {
-        maxPoolSize: 10,
-        serverSelectionTimeoutMS: 10000,
-      })
+    cached.promise = connectWithDnsFallback(env.MONGODB_URI, {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 10000,
+    })
       .then((mongooseInstance) => mongooseInstance)
       .catch((error) => {
         cached.promise = null;

@@ -19,7 +19,7 @@ export const generateStudentId = async () => {
   const counter = await Counter.findOneAndUpdate(
     { _id: counterKey },
     { $inc: { seq: 1 } },
-    { new: true, upsert: true }
+    { returnDocument: 'after', upsert: true }
   );
 
   const paddedSequence = String(counter.seq).padStart(4, '0');
